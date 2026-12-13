@@ -306,7 +306,7 @@ void CurveView::paintNodeLabel (Graphics& g, int b)
     const auto s = proc.band (b);
     String text = formatFreq (s.freq);
     if (hasGain (s.type)) text << "   " << formatGain (s.gain);
-    if (! isCut (s.type) || std::abs (s.q - (float) butterworthQ) > 0.01f) text << "   Q " << String (s.q, 2).replace (".", ",");
+    if (! isCut (s.type) || std::abs (s.q - (float) butterworthQ) > 0.01f) text << "   Q " << localDecimal (String (s.q, 2));
     if (isCut (s.type)) text << "   " << slopeNames()[s.slope];
 
     const auto font = fonts.ui (12.5f, true);
@@ -327,13 +327,15 @@ void CurveView::paintHint (Graphics& g)
     String text;
     if (proc.showResonances)
     {
-        if (! analyzer.hasSignal()) text = String::fromUTF8 ("Lancez la lecture : Swell EQ écoute le son et repère les résonances.");
-        else if (analyzer.averagedSeconds() < 2.0f) text = String::fromUTF8 ("Écoute en cours...");
+        if (! analyzer.hasSignal()) text = swell::tr ("Press play: Swell EQ listens to the sound and spots resonances.",
+                                                       "Lancez la lecture : Swell EQ écoute le son et repère les résonances.",
+                                                       "Dale al play: Swell EQ escucha el sonido y detecta las resonancias.");
+        else if (analyzer.averagedSeconds() < 2.0f) text = swell::tr ("Listening...", "Écoute en cours...", "Escuchando...");
     }
     bool anyBand = false;
     for (int b = 0; b < maxBands; ++b) anyBand = anyBand || proc.band (b).on;
     const bool suggesting = proc.showResonances && ! analyzer.resonances().empty();
-    if (text.isEmpty() && ! anyBand && ! suggesting) text = "Double-cliquez sur la courbe pour ajouter une bande.";
+    if (text.isEmpty() && ! anyBand && ! suggesting) text = swell::tr ("Double-click the curve to add a band.", "Double-cliquez sur la courbe pour ajouter une bande.", "Haz doble clic en la curva para añadir una banda.");
     if (text.isEmpty()) return;
     g.setColour (colours::muted);
     g.setFont (fonts.ui (14.0f, false));
@@ -410,7 +412,8 @@ void CurveView::paint (Graphics& g)
         if (isPositiveAndBelow (hoverResonance, (int) list.size()))
         {
             const auto& r = list[(size_t) hoverResonance];
-            const String text = String::fromUTF8 ("Résonance ") + formatFreq (r.freq) + String::fromUTF8 ("  ·  +") + String (r.excessDb, 1).replace (".", ",") + String::fromUTF8 (" dB  ·  cliquer pour atténuer");
+            const String text = swell::tr ("Resonance ", "Résonance ", "Resonancia ") + formatFreq (r.freq) + String::fromUTF8 ("  ·  +") + localDecimal (String (r.excessDb, 1))
+                               + String::fromUTF8 (" dB  ·  ") + swell::tr ("click to reduce", "cliquer pour atténuer", "clic para atenuar");
             const auto font = fonts.ui (12.5f, true);
             const float tw = textWidth (font, text) + 26.0f;
             const auto pos = resonancePosition (r);
@@ -591,11 +594,11 @@ void CurveView::showBandMenu (int b, Component* target)
         PopupMenu slopes;
         const auto names = slopeNames();
         for (int i = 0; i < 4; ++i) slopes.addItem (100 + i, names[i], true, s.slope == i);
-        m.addSubMenu ("Pente", slopes);
+        m.addSubMenu (swell::tr ("Slope", "Pente", "Pendiente"), slopes);
     }
     m.addSeparator();
-    m.addItem (200, String::fromUTF8 ("Écouter cette bande seule"), true, proc.soloBand.load() == b);
-    m.addItem (300, "Supprimer la bande");
+    m.addItem (200, swell::tr ("Solo this band", "Écouter cette bande seule", "Escuchar solo esta banda"), true, proc.soloBand.load() == b);
+    m.addItem (300, swell::tr ("Delete band", "Supprimer la bande", "Eliminar la banda"));
     auto options = PopupMenu::Options().withParentComponent (getTopLevelComponent());
     options = target != nullptr ? options.withTargetComponent (target) : options.withMousePosition();
     m.showMenuAsync (options, [this, b] (int r) {
@@ -619,10 +622,10 @@ BandStrip::BandStrip (Processor& p, Analyzer& a, const Fonts& f, Selection& s, C
     : proc (p), analyzer (a), fonts (f), selection (s), curve (c)
 {
     setOpaque (true);
-    freq.label = String::fromUTF8 ("Fréquence");
-    gain.label = "Gain";
-    q.label = "Largeur (Q)";
-    output.label = "Sortie";
+    freq.label = swell::tr ("Frequency", "Fréquence", "Frecuencia");
+    gain.label = swell::tr ("Gain", "Gain", "Ganancia");
+    q.label = swell::tr ("Width (Q)", "Largeur (Q)", "Anchura (Q)");
+    output.label = swell::tr ("Output", "Sortie", "Salida");
     for (auto* k : { &freq, &gain, &q, &output })
     {
         k->slider.setRotaryParameters (MathConstants<float>::pi * 1.2f, MathConstants<float>::pi * 2.8f, true);
@@ -651,7 +654,7 @@ BandStrip::BandStrip (Processor& p, Analyzer& a, const Fonts& f, Selection& s, C
         g.fillEllipse (r.reduced (1.0f));
         drawHeadphones (g, r.withSizeKeepingCentre (16.0f, 14.0f), on ? colours::ink : colours::cream);
     };
-    soloButton.setTooltip (String::fromUTF8 ("Écouter cette bande seule"));
+    soloButton.setTooltip (swell::tr ("Solo this band", "Écouter cette bande seule", "Escuchar solo esta banda"));
     soloButton.onClick = [this] {
         const int b = selection.band;
         if (b >= 0) proc.soloBand.store (proc.soloBand.load() == b ? -1 : b);
@@ -667,7 +670,7 @@ BandStrip::BandStrip (Processor& p, Analyzer& a, const Fonts& f, Selection& s, C
         g.setColour (colours::cream);
         g.strokePath (x, PathStrokeType (1.6f, PathStrokeType::curved, PathStrokeType::rounded));
     };
-    removeButton.setTooltip ("Supprimer la bande");
+    removeButton.setTooltip (swell::tr ("Delete band", "Supprimer la bande", "Eliminar la banda"));
     removeButton.onClick = [this] {
         if (selection.band >= 0) { proc.removeBand (selection.band); selection.set (-1); }
     };
@@ -677,7 +680,8 @@ BandStrip::BandStrip (Processor& p, Analyzer& a, const Fonts& f, Selection& s, C
         g.setColour (colours::ink);
         g.setFont (fonts.ui (13.5f, true));
         const int n = (int) analyzer.resonances().size();
-        g.drawText (n > 1 ? String::fromUTF8 ("Atténuer les ") + String (n) + String::fromUTF8 (" résonances") : String::fromUTF8 ("Atténuer la résonance"), r, Justification::centred);
+        g.drawText (n > 1 ? swell::tr ("Reduce ", "Atténuer les ", "Atenuar ") + String (n) + swell::tr (" resonances", " résonances", " resonancias")
+                          : swell::tr ("Reduce the resonance", "Atténuer la résonance", "Atenuar la resonancia"), r, Justification::centred);
     };
     fixAllButton.onClick = [this] {
         const auto list = analyzer.resonances();
@@ -788,23 +792,26 @@ void BandStrip::paint (Graphics& g)
         g.drawText (String (b + 1), Rectangle<float> (28.0f, 27.5f, 20.0f, 20.0f), Justification::centred);
         g.setColour (colours::cream);
         g.setFont (fonts.ui (16.0f, true));
-        g.drawText ("Bande " + String (b + 1), Rectangle<float> (58.0f, 26.0f, 200.0f, 22.0f), Justification::centredLeft);
+        g.drawText (swell::tr ("Band ", "Bande ", "Banda ") + String (b + 1), Rectangle<float> (58.0f, 26.0f, 200.0f, 22.0f), Justification::centredLeft);
 
         paintKnobText (g, freq, formatFreq ((float) freq.slider.getValue()), true);
         paintKnobText (g, gain, formatGain ((float) gain.slider.getValue()), hasGain (shown.type));
-        paintKnobText (g, q, String (q.slider.getValue(), 2).replace (".", ","), true);
+        paintKnobText (g, q, localDecimal (String (q.slider.getValue(), 2)), true);
     }
     else
     {
         // Rien de choisi : le nom du preset et à quoi il sert.
-        String title = proc.currentPresetName(), hint;
+        String title = proc.presetDisplayName(), hint;
         const int fp = proc.currentFactoryPreset();
-        if (isPositiveAndBelow (fp, (int) factoryPresets().size())) hint = String (CharPointer_UTF8 (factoryPresets()[(size_t) fp].hint));
+        if (isPositiveAndBelow (fp, (int) factoryPresets().size())) hint = presetText (factoryPresets()[(size_t) fp].hint);
         if (proc.showResonances && ! analyzer.resonances().empty())
         {
             const int n = (int) analyzer.resonances().size();
-            title = n > 1 ? String (n) + String::fromUTF8 (" résonances repérées") : String::fromUTF8 ("1 résonance repérée");
-            hint = String::fromUTF8 ("Cliquez un point orange sur la courbe pour l'atténuer, ou tout corriger d'un coup.");
+            title = n > 1 ? String (n) + swell::tr (" resonances found", " résonances repérées", " resonancias detectadas")
+                          : swell::tr ("1 resonance found", "1 résonance repérée", "1 resonancia detectada");
+            hint = swell::tr ("Click an orange dot on the curve to reduce it, or fix them all at once.",
+                              "Cliquez un point orange sur la courbe pour l'atténuer, ou tout corriger d'un coup.",
+                              "Haz clic en un punto naranja de la curva para atenuarlo, o corrígelo todo de una vez.");
         }
         g.setColour (colours::cream);
         g.setFont (fonts.ui (16.0f, true));
@@ -815,7 +822,9 @@ void BandStrip::paint (Graphics& g)
         g.setColour (colours::muted.withAlpha (0.75f));
         g.setFont (fonts.ui (12.5f, false));
         if (! fixAllButton.isVisible())
-            g.drawText (String::fromUTF8 ("Double-clic : ajouter une bande   ·   glisser : régler   ·   molette : largeur   ·   Maj : réglage fin"),
+            g.drawText (swell::tr ("Double-click: add a band   ·   drag: adjust   ·   wheel: width   ·   Shift: fine",
+                                  "Double-clic : ajouter une bande   ·   glisser : régler   ·   molette : largeur   ·   Maj : réglage fin",
+                                  "Doble clic: añadir banda   ·   arrastrar: ajustar   ·   rueda: anchura   ·   Mayús: ajuste fino"),
                         Rectangle<float> (28.0f, 92.0f, (float) getWidth() - 340.0f, 18.0f), Justification::centredLeft);
     }
 
@@ -867,8 +876,8 @@ Editor::Editor (Processor& p)
         g.fillRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f);
         g.setColour (Colours::white.withAlpha (0.10f));
         g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.0f);
-        const auto category = proc.currentPresetCategory().toUpperCase();
-        const auto name = proc.currentPresetName();
+        const auto category = proc.presetDisplayCategory().toUpperCase();
+        const auto name = proc.presetDisplayName();
         const auto catFont = fonts.ui (11.5f, true), nameFont = fonts.ui (15.0f, true);
         // Entre les deux flèches : la catégorie saute si la place manque, puis le nom se raccourcit.
         const float avail = r.getWidth() - 96.0f;
@@ -904,9 +913,11 @@ Editor::Editor (Processor& p)
         g.fillEllipse (dot);
         g.setColour (on ? colours::ink : colours::cream);
         g.setFont (fonts.ui (13.5f, true));
-        g.drawText (String::fromUTF8 ("Résonances"), r.withTrimmedLeft (28.0f), Justification::centredLeft);
+        g.drawText (swell::tr ("Resonances", "Résonances", "Resonancias"), r.withTrimmedLeft (28.0f), Justification::centredLeft);
     };
-    resonanceButton.setTooltip (String::fromUTF8 ("Repère les fréquences qui résonnent dans le son et propose de les atténuer"));
+    resonanceButton.setTooltip (swell::tr ("Spots the frequencies that ring in the sound and offers to reduce them",
+                                           "Repère les fréquences qui résonnent dans le son et propose de les atténuer",
+                                           "Detecta las frecuencias que resuenan en el sonido y propone atenuarlas"));
     resonanceButton.onClick = [this] {
         proc.showResonances = ! proc.showResonances;
         analyzer.clearAverage();
@@ -1019,16 +1030,19 @@ void Editor::showPresetMenu()
 {
     const auto& bank = factoryPresets();
     PopupMenu m;
-    m.addItem (1, String (CharPointer_UTF8 (bank[0].name)), true, proc.currentFactoryPreset() == 0);
+    m.addItem (1, presetText (bank[0].name), true, proc.currentFactoryPreset() == 0);
+    // Catégories comparées par leur clé (texte français de la banque), affichées traduites.
     StringArray categories;
     for (auto& p : bank) if (*p.category != 0) categories.addIfNotAlreadyThere (String (CharPointer_UTF8 (p.category)));
+    const int current = proc.currentFactoryPreset();
     for (auto& cat : categories)
     {
         PopupMenu sub;
         for (int i = 0; i < (int) bank.size(); ++i)
             if (String (CharPointer_UTF8 (bank[(size_t) i].category)) == cat)
-                sub.addItem (1 + i, String (CharPointer_UTF8 (bank[(size_t) i].name)), true, proc.currentFactoryPreset() == i);
-        m.addSubMenu (cat, sub, true, nullptr, cat == proc.currentPresetCategory());
+                sub.addItem (1 + i, presetText (bank[(size_t) i].name), true, current == i);
+        const bool ticked = isPositiveAndBelow (current, (int) bank.size()) && String (CharPointer_UTF8 (bank[(size_t) current].category)) == cat;
+        m.addSubMenu (presetText (cat.toRawUTF8()), sub, true, nullptr, ticked);
     }
     m.addSeparator();
     const auto user = proc.userPresets();
@@ -1036,10 +1050,10 @@ void Editor::showPresetMenu()
     for (int i = 0; i < user.size(); ++i)
         mine.addItem (1000 + i, user[i].getFileNameWithoutExtension(), true,
                       proc.currentFactoryPreset() < 0 && proc.currentPresetName() == user[i].getFileNameWithoutExtension());
-    if (user.isEmpty()) mine.addItem (999, "Aucun pour l'instant", false);
-    m.addSubMenu ("Mes presets", mine);
-    m.addItem (2000, "Enregistrer le preset...");
-    m.addItem (2001, "Ouvrir le dossier des presets");
+    if (user.isEmpty()) mine.addItem (999, swell::tr ("None yet", "Aucun pour l'instant", "Ninguno por ahora"), false);
+    m.addSubMenu (swell::tr ("My presets", "Mes presets", "Mis presets"), mine);
+    m.addItem (2000, swell::tr ("Save preset...", "Enregistrer le preset...", "Guardar preset..."));
+    m.addItem (2001, swell::tr ("Open presets folder", "Ouvrir le dossier des presets", "Abrir la carpeta de presets"));
 
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&presetButton).withParentComponent (this).withMinimumWidth (presetButton.getWidth()),
         [this, user] (int r) {
@@ -1054,18 +1068,19 @@ void Editor::showPresetMenu()
 
 void Editor::askPresetName()
 {
-    auto* w = new AlertWindow ("Enregistrer le preset", "Nom du preset :", MessageBoxIconType::NoIcon, this);
+    auto* w = new AlertWindow (swell::tr ("Save preset", "Enregistrer le preset", "Guardar preset"),
+                              swell::tr ("Preset name:", "Nom du preset :", "Nombre del preset:"), MessageBoxIconType::NoIcon, this);
     w->setLookAndFeel (&lnf);
-    w->addTextEditor ("name", proc.currentFactoryPreset() == 0 ? String() : proc.currentPresetName());
-    w->addButton ("Enregistrer", 1, KeyPress (KeyPress::returnKey));
-    w->addButton ("Annuler", 0, KeyPress (KeyPress::escapeKey));
+    w->addTextEditor ("name", proc.currentFactoryPreset() == 0 ? String() : proc.presetDisplayName());
+    w->addButton (swell::tr ("Save", "Enregistrer", "Guardar"), 1, KeyPress (KeyPress::returnKey));
+    w->addButton (swell::tr ("Cancel", "Annuler", "Cancelar"), 0, KeyPress (KeyPress::escapeKey));
     SafePointer<Editor> safe (this);
     w->enterModalState (true, ModalCallbackFunction::create ([safe, w] (int result) {
         if (result == 1 && safe != nullptr)
         {
             const auto name = w->getTextEditorContents ("name");
             if (! safe->proc.saveUserPreset (name))
-                AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Swell EQ", String::fromUTF8 ("Le preset n'a pas pu être enregistré."));
+                AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Swell EQ", swell::tr ("The preset couldn't be saved.", "Le preset n'a pas pu être enregistré.", "No se pudo guardar el preset."));
             safe->presetButton.repaint();
             safe->strip.repaint();
         }
@@ -1075,16 +1090,16 @@ void Editor::askPresetName()
 void Editor::showSettingsMenu()
 {
     PopupMenu m;
-    m.addSectionHeader ("Analyseur");
-    m.addItem (1, String::fromUTF8 ("Avant et après l'égaliseur"), true, proc.analyserMode == 0);
-    m.addItem (2, String::fromUTF8 ("Après seulement"), true, proc.analyserMode == 1);
-    m.addItem (3, String::fromUTF8 ("Désactivé"), true, proc.analyserMode == 2);
-    m.addSectionHeader (String::fromUTF8 ("Échelle de la courbe"));
+    m.addSectionHeader (swell::tr ("Analyzer", "Analyseur", "Analizador"));
+    m.addItem (1, swell::tr ("Before and after the EQ", "Avant et après l'égaliseur", "Antes y después del ecualizador"), true, proc.analyserMode == 0);
+    m.addItem (2, swell::tr ("After only", "Après seulement", "Solo después"), true, proc.analyserMode == 1);
+    m.addItem (3, swell::tr ("Off", "Désactivé", "Desactivado"), true, proc.analyserMode == 2);
+    m.addSectionHeader (swell::tr ("Curve scale", "Échelle de la courbe", "Escala de la curva"));
     m.addItem (11, String::fromUTF8 ("± 6 dB"), true, proc.displayRange == 6);
     m.addItem (12, String::fromUTF8 ("± 12 dB"), true, proc.displayRange == 12);
     m.addItem (13, String::fromUTF8 ("± 18 dB"), true, proc.displayRange == 18);
     m.addSeparator();
-    m.addItem (21, String::fromUTF8 ("Tout remettre à plat"));
+    m.addItem (21, swell::tr ("Reset everything flat", "Tout remettre à plat", "Dejarlo todo plano"));
     m.addSeparator();
     m.addItem (99, "Swell EQ " + String (JucePlugin_VersionString), false);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (&gear).withParentComponent (this), [this] (int r) {

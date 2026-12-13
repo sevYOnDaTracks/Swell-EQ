@@ -3,6 +3,7 @@
 #include "Presets.h"
 #include "Analyzer.h"
 #include "Licence/SwellLicence.h"
+#include "SwellLang.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 namespace swelleq {
@@ -12,10 +13,11 @@ namespace ids {
     inline const juce::String output { "output" }, bypass { "bypass" };
 }
 
-juce::StringArray typeNames();     // « Cloche », « Plateau grave »...
+juce::StringArray typeNames();     // « Bell », « Low shelf »... dans la langue de l'interface
 juce::StringArray slopeNames();    // « 12 dB/oct »...
 juce::String formatFreq (float hz);
 juce::String formatGain (float db);
+juce::String localDecimal (const juce::String& number);  // virgule décimale en français et en espagnol
 
 class Processor final : public juce::AudioProcessor
 {
@@ -50,8 +52,11 @@ public:
     // ---- Presets
     void loadFactoryPreset (int index);
     int currentFactoryPreset() const { return currentPreset; }
-    juce::String currentPresetName() const { return presetName; }
+    juce::String currentPresetName() const { return presetName; }   // clé enregistrée (nom français des presets d'usine)
     juce::String currentPresetCategory() const;
+    // Nom et catégorie affichés, dans la langue de l'interface.
+    juce::String presetDisplayName() const;
+    juce::String presetDisplayCategory() const;
     void stepPreset (int delta);
     static juce::File userPresetFolder();
     juce::Array<juce::File> userPresets() const;

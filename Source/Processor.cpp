@@ -18,7 +18,20 @@ NormalisableRange<float> logRange (float lo, float hi)
 
 String ids::band (int i, const char* what) { return "b" + String (i + 1) + "_" + what; }
 
-StringArray typeNames() { return { "Cloche", "Plateau grave", "Plateau aigu", "Coupe-bas", "Coupe-haut", "Coupe-bande" }; }
+String localDecimal (const String& number)
+{
+    return swell::language() == swell::Lang::en ? number : number.replace (".", ",");
+}
+
+StringArray typeNames()
+{
+    return swell::tr ({ { "Bell", "Cloche", "Campana" },
+                        { "Low shelf", "Plateau grave", "Shelf graves" },
+                        { "High shelf", "Plateau aigu", "Shelf agudos" },
+                        { "Low cut", "Coupe-bas", "Corte graves" },
+                        { "High cut", "Coupe-haut", "Corte agudos" },
+                        { "Notch", "Coupe-bande", "Notch" } });
+}
 StringArray slopeNames() { return { "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }; }
 
 String formatFreq (float hz)
@@ -26,7 +39,7 @@ String formatFreq (float hz)
     if (hz >= 1000.0f)
     {
         const float k = hz / 1000.0f;
-        return String (k, k >= 10.0f ? 1 : 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".").replace (".", ",") + " kHz";
+        return localDecimal (String (k, k >= 10.0f ? 1 : 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".")) + " kHz";
     }
     return String (roundToInt (hz)) + " Hz";
 }
@@ -34,7 +47,7 @@ String formatFreq (float hz)
 String formatGain (float db)
 {
     const float r = std::round (db * 10.0f) / 10.0f;
-    return (r > 0.0f ? "+" : "") + String (r == 0.0f ? 0.0f : r, 1).replace (".", ",") + " dB";
+    return (r > 0.0f ? "+" : "") + localDecimal (String (r == 0.0f ? 0.0f : r, 1)) + " dB";
 }
 
 AudioProcessorValueTreeState::ParameterLayout Processor::createLayout()
@@ -42,23 +55,23 @@ AudioProcessorValueTreeState::ParameterLayout Processor::createLayout()
     AudioProcessorValueTreeState::ParameterLayout layout;
     for (int i = 0; i < maxBands; ++i)
     {
-        const String n = "Bande " + String (i + 1) + " ";
-        auto group = std::make_unique<AudioProcessorParameterGroup> ("band" + String (i + 1), "Bande " + String (i + 1), "|");
-        group->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::band (i, "on"), 1 }, n + "active", false));
-        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::band (i, "type"), 1 }, n + "type", typeNames(), 0));
-        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ids::band (i, "freq"), 1 }, n + String::fromUTF8 ("fréquence"),
+        const String bandName = swell::tr ("Band ", "Bande ", "Banda ") + String (i + 1), n = bandName + " ";
+        auto group = std::make_unique<AudioProcessorParameterGroup> ("band" + String (i + 1), bandName, "|");
+        group->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::band (i, "on"), 1 }, n + swell::tr ("on", "active", "activa"), false));
+        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::band (i, "type"), 1 }, n + swell::tr ("type", "type", "tipo"), typeNames(), 0));
+        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ids::band (i, "freq"), 1 }, n + swell::tr ("frequency", "fréquence", "frecuencia"),
             logRange (20.0f, 20000.0f), defaultFreqs[i],
             AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction ([] (float v, int) { return formatFreq (v); })));
-        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ids::band (i, "gain"), 1 }, n + "gain",
+        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ids::band (i, "gain"), 1 }, n + swell::tr ("gain", "gain", "ganancia"),
             NormalisableRange<float> (-18.0f, 18.0f), 0.0f,
             AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction ([] (float v, int) { return formatGain (v); })));
         group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ids::band (i, "q"), 1 }, n + "Q",
             logRange (0.1f, 18.0f), (float) butterworthQ,
-            AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (v, 2).replace (".", ","); })));
-        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::band (i, "slope"), 1 }, n + "pente", slopeNames(), 1));
+            AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return localDecimal (String (v, 2)); })));
+        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::band (i, "slope"), 1 }, n + swell::tr ("slope", "pente", "pendiente"), slopeNames(), 1));
         layout.add (std::move (group));
     }
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ids::output, 1 }, "Sortie", NormalisableRange<float> (-18.0f, 18.0f), 0.0f,
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ids::output, 1 }, swell::tr ("Output", "Sortie", "Salida"), NormalisableRange<float> (-18.0f, 18.0f), 0.0f,
         AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction ([] (float v, int) { return formatGain (v); })));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ids::bypass, 1 }, "Bypass", false));
     return layout;
@@ -213,10 +226,24 @@ double Processor::responseDb (double f) const
 
 String Processor::currentPresetCategory() const { return presetCategory; }
 
+String Processor::presetDisplayName() const
+{
+    const auto& bank = factoryPresets();
+    return isPositiveAndBelow (currentPreset, (int) bank.size()) ? presetText (bank[(size_t) currentPreset].name) : presetName;
+}
+
+String Processor::presetDisplayCategory() const
+{
+    const auto& bank = factoryPresets();
+    if (isPositiveAndBelow (currentPreset, (int) bank.size())) return presetText (bank[(size_t) currentPreset].category);
+    if (presetCategory == "Mes presets") return swell::tr ("My presets", "Mes presets", "Mis presets");
+    return presetCategory;
+}
+
 const String Processor::getProgramName (int i)
 {
     const auto& bank = factoryPresets();
-    return isPositiveAndBelow (i, (int) bank.size()) ? String (CharPointer_UTF8 (bank[(size_t) i].name)) : String();
+    return isPositiveAndBelow (i, (int) bank.size()) ? presetText (bank[(size_t) i].name) : String();
 }
 
 void Processor::loadFactoryPreset (int index)
