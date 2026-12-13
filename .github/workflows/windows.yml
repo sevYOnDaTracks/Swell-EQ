@@ -13,7 +13,7 @@ jobs:
       - name: Configurer
         run: cmake -S . -B build -A x64 -DEQ_TESTS=ON
       - name: Compiler
-        run: cmake --build build --config Release --parallel 4 --target SwellEQ_VST3 SwellEQ_Standalone EQCheck
+        run: cmake --build build --config Release --parallel 4 --target SwellEQ_VST3 EQCheck
       - name: Tester (réponse des filtres, clics, latence, presets)
         shell: pwsh
         run: |
@@ -25,7 +25,6 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path package/Windows -Force
           Copy-Item -Recurse "build/SwellEQ_artefacts/Release/VST3/Swell EQ.vst3" package/Windows/
-          Copy-Item "build/SwellEQ_artefacts/Release/Standalone/Swell EQ.exe" package/Windows/
       - uses: actions/upload-artifact@v4
         with:
           name: Swell-EQ-Windows
