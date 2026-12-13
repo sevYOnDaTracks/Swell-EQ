@@ -33,7 +33,7 @@ add_library(monocypher STATIC "${MONOCYPHER_DIR}/src/monocypher.c" "${MONOCYPHER
 target_include_directories(monocypher PUBLIC "${MONOCYPHER_DIR}/src" "${MONOCYPHER_DIR}/src/optional")
 set_target_properties(monocypher PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-set(EQ_FORMATS VST3 Standalone)
+set(EQ_FORMATS VST3)
 if(APPLE)
     list(APPEND EQ_FORMATS AU)
 endif()
