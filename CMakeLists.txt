@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 endif()
-project(SwellEQ VERSION 1.0.1 LANGUAGES C CXX)
+project(SwellEQ VERSION 1.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -73,6 +73,11 @@ target_compile_definitions(SwellEQ PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
+# Windows : textes UTF-8 (anglais, français, espagnol) dans les sources.
+if(MSVC)
+    target_compile_options(SwellEQ PRIVATE /utf-8)
+endif()
+
 target_include_directories(SwellEQ PRIVATE Source)
 target_link_libraries(SwellEQ
     PRIVATE EQAssets monocypher juce::juce_audio_utils juce::juce_dsp juce::juce_cryptography
@@ -84,4 +89,7 @@ if(EQ_TESTS)
     target_link_libraries(EQCheck PRIVATE SwellEQ)
     target_include_directories(EQCheck PRIVATE Source $<TARGET_PROPERTY:SwellEQ,INCLUDE_DIRECTORIES>)
     target_compile_definitions(EQCheck PRIVATE $<TARGET_PROPERTY:SwellEQ,COMPILE_DEFINITIONS>)
+    if(MSVC)
+        target_compile_options(EQCheck PRIVATE /utf-8)
+    endif()
 endif()

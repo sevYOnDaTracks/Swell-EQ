@@ -20,6 +20,20 @@ jobs:
           $exe = Get-ChildItem -Recurse build -Filter EQCheck.exe | Select-Object -First 1
           & $exe.FullName test-out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Vérifier le runtime MSVC statique
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          $bins = @(Get-ChildItem build -Recurse -File -Filter *.vst3 | Where-Object { $_.Directory.Name -eq 'x86_64-win' })
+          if ($bins.Count -eq 0) { throw "Aucun binaire VST3 trouvé" }
+          $bad = $false
+          foreach ($b in $bins) {
+            $deps = & $dumpbin.FullName /dependents $b.FullName | Out-String
+            Write-Host $deps
+            if ($deps -match '(?i)(vcruntime|msvcp|api-ms-win-crt)') { Write-Host "::error::$($b.Name) dépend du runtime Visual C++"; $bad = $true }
+          }
+          if ($bad) { exit 1 }
       - name: Empaqueter
         shell: pwsh
         run: |
